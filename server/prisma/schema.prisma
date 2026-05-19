@@ -1,0 +1,87 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  ENGINEER
+  VIEWER
+}
+
+model User {
+  id            String          @id @default(uuid())
+  email         String          @unique
+  username      String          @unique
+  passwordHash  String
+  role          Role            @default(VIEWER)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  createdDrawings    Drawing[]        @relation("DrawingCreator")
+  createdVersions    DrawingVersion[] @relation("VersionCreator")
+
+  @@map("users")
+}
+
+model Category {
+  id               String     @id @default(uuid())
+  name             String     @unique
+  description      String?
+  parentCategoryId String?
+  parentCategory   Category?  @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id])
+  childCategories  Category[] @relation("CategoryHierarchy")
+  drawings         Drawing[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([parentCategoryId])
+  @@map("categories")
+}
+
+model Drawing {
+  id               String           @id @default(uuid())
+  drawingNumber    String           @unique
+  title            String
+  description      String?
+  categoryId       String
+  category         Category         @relation(fields: [categoryId], references: [id])
+  currentVersionId String?          @unique
+  currentVersion   DrawingVersion?  @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  createdById      String
+  createdBy        User             @relation("DrawingCreator", fields: [createdById], references: [id])
+  versions         DrawingVersion[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([createdById])
+  @@index([drawingNumber])
+  @@map("drawings")
+}
+
+model DrawingVersion {
+  id                String   @id @default(uuid())
+  drawingId         String
+  drawing           Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  currentVersionOf  Drawing? @relation("CurrentVersion")
+  versionNumber     Int
+  fileName          String
+  filePath          String
+  fileSize          Int
+  fileType          String
+  changeDescription String?
+  createdById       String
+  createdBy         User     @relation("VersionCreator", fields: [createdById], references: [id])
+  createdAt         DateTime @default(now())
+
+  @@unique([drawingId, versionNumber])
+  @@index([drawingId])
+  @@index([createdById])
+  @@map("drawing_versions")
+}
